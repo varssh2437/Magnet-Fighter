@@ -85,7 +85,8 @@
     shakeTime = 0;
     hitCooldown = 0;
     elapsedSec = 0;
-    levelNameEl.textContent = `Level ${data.id} — ${data.name}`;
+    const objSuffix = data.objective ? ` — ${data.objective}` : "";
+    levelNameEl.textContent = `Level ${data.id}: ${data.name}${objSuffix}`;
     updateHud();
   }
 

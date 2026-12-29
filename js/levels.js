@@ -5,24 +5,24 @@
 const LEVELS = [
   {
     id: 1,
-    name: "Polar Induction",
+    name: "Magnetic Training",
+    objective: "Hold SPACE to pull metallic objects • Collect all cores (no time pressure)",
     playerSpawn: { x: 140, y: 270, pole: 1 },
     cores: [
-      { x: 420, y: 150, pole: -1 },
-      { x: 420, y: 390, pole: 1 },
+      { x: 420, y: 170, pole: -1 },
       { x: 760, y: 270, pole: -1 }
     ],
     drones: [
-      { x: 600, y: 190, pole: 1, speed: 60 },
-      { x: 600, y: 350, pole: -1, speed: 60 }
+      { x: 600, y: 160, pole: 1, speed: 12 },
+      { x: 600, y: 380, pole: -1, speed: 0 }
     ],
     pillars: [
-      { x: 300, y: 270, radius: 30, pole: 0 }
+      { x: 300, y: 270, radius: 28, pole: 0 }
     ],
     objects: [
-      { type: "steelBall", x: 360, y: 190, radius: 14, metallic: true },
-      { type: "metalCrate", x: 520, y: 270, radius: 18, metallic: true },
-      { type: "woodCrate", x: 680, y: 270, radius: 18, metallic: false }
+      { type: "steelBall", x: 350, y: 190, radius: 14, metallic: true },
+      { type: "metalCrate", x: 480, y: 270, radius: 18, metallic: true },
+      { type: "woodCrate", x: 690, y: 270, radius: 18, metallic: false }
     ]
   },
   {
