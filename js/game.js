@@ -44,6 +44,7 @@
   let drones = [];
   let pillars = [];
   let objects = [];
+  let barriers = [];
   let particles = [];
   let floatingTexts = [];
   let shakeTime = 0;
@@ -81,6 +82,11 @@
     }));
     pillars = data.pillars.map((p) => ({ ...p }));
     objects = (data.objects || []).map((o) => ({ ...o, vx: 0, vy: 0, pullRewarded: false }));
+    barriers = (data.barriers || []).map((b) => ({
+      ...b,
+      baseX: b.x,
+      baseY: b.y
+    }));
     particles = [];
     floatingTexts = [];
     shakeTime = 0;
@@ -102,10 +108,13 @@
       hudHpBar.classList.toggle("low", hpVal <= 30);
     }
     if (hudTimer) {
-      const total = Math.floor(elapsedSec);
+      const limit = LEVELS[levelIndex] && LEVELS[levelIndex].timeLimit;
+      const displaySec = limit ? Math.max(0, limit - elapsedSec) : elapsedSec;
+      const total = Math.ceil(displaySec);
       const mm = String(Math.floor(total / 60)).padStart(2, "0");
       const ss = String(total % 60).padStart(2, "0");
       hudTimer.textContent = `${mm}:${ss}`;
+      hudTimer.style.color = limit && displaySec <= 15 ? "#fb7185" : "";
     }
     if (hudEnergyBar && player) {
       const pct = Math.max(0, Math.min(100, (player.energy / player.maxEnergy) * 100));
@@ -188,6 +197,27 @@
     }
   }
 
+  function resolveBarrierCollision(entity) {
+    for (const b of barriers) {
+      const halfW = b.w / 2;
+      const halfH = b.h / 2;
+      const closestX = Math.max(b.x - halfW, Math.min(entity.x, b.x + halfW));
+      const closestY = Math.max(b.y - halfH, Math.min(entity.y, b.y + halfH));
+      const dx = entity.x - closestX;
+      const dy = entity.y - closestY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < entity.radius) {
+        const nx = dist > 0.001 ? dx / dist : (entity.x < b.x ? -1 : 1);
+        const ny = dist > 0.001 ? dy / dist : 0;
+        const push = entity.radius - dist;
+        entity.x += nx * push;
+        entity.y += ny * push;
+        entity.vx += nx * 45;
+        entity.vy += ny * 45;
+      }
+    }
+  }
+
   function applyMagneticForce(target, source, strength, dt) {
     if (source.pole === 0 || target.pole === 0) return;
     const dx = source.x - target.x;
@@ -208,6 +238,25 @@
     if (hitCooldown > 0) hitCooldown -= dt;
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     elapsedSec += dt;
+
+    // Countdown timer check for timed levels
+    const currentLimit = LEVELS[levelIndex].timeLimit;
+    if (currentLimit && elapsedSec >= currentLimit) {
+      updateHud();
+      state = "gameover";
+      showOverlay("Time Expired!", `Final score: ${score}. Watch the moving blockers and grab cores faster!`, "Retry Level");
+      return;
+    }
+
+    // Update moving non-magnetic barriers (predictable horizontal/vertical patrol)
+    for (const b of barriers) {
+      const offset = Math.sin(elapsedSec * b.speed + (b.phase || 0)) * b.range;
+      if (b.axis === "x") {
+        b.x = b.baseX + offset;
+      } else {
+        b.y = b.baseY + offset;
+      }
+    }
 
     // Player input
     let ix = 0;
@@ -243,6 +292,7 @@
     player.x += player.vx * dt;
     player.y += player.vy * dt;
     resolvePillarCollision(player);
+    resolveBarrierCollision(player);
     clampToArena(player);
 
     // Character facing direction (mouse aim takes priority, else movement vector)
@@ -355,6 +405,7 @@
       o.x += o.vx * dt;
       o.y += o.vy * dt;
       resolvePillarCollision(o);
+      resolveBarrierCollision(o);
       clampToArena(o);
 
       // Keep player from overlapping solid objects
@@ -411,6 +462,7 @@
       d.y += d.vy * dt;
       clampToArena(d);
       resolvePillarCollision(d);
+      resolveBarrierCollision(d);
 
       if (dist < player.radius + d.radius && hitCooldown <= 0) {
         player.hp -= 20;
@@ -743,6 +795,38 @@
           ctx.stroke();
         }
       }
+      ctx.restore();
+    }
+
+    // Moving non-magnetic barriers
+    for (const b of barriers) {
+      const bx = b.x - b.w / 2;
+      const by = b.y - b.h / 2;
+      ctx.save();
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, b.w, b.h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Hazard diagonal stripe accent
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (b.axis === "y") {
+        for (let y = by + 12; y < by + b.h - 6; y += 14) {
+          ctx.moveTo(bx + 3, y);
+          ctx.lineTo(bx + b.w - 3, y + 6);
+        }
+      } else {
+        for (let x = bx + 12; x < bx + b.w - 6; x += 14) {
+          ctx.moveTo(x, by + 3);
+          ctx.lineTo(x + 6, by + b.h - 3);
+        }
+      }
+      ctx.stroke();
       ctx.restore();
     }
 
