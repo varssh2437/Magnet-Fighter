@@ -54,7 +54,7 @@
       pulling: false,
       hp: 100
     };
-    cores = data.cores.map((c) => ({ ...c, radius: 13, collected: false }));
+    cores = data.cores.map((c) => ({ ...c, vx: 0, vy: 0, radius: 13, collected: false }));
     drones = data.drones.map((d) => ({ ...d, vx: 0, vy: 0, radius: 16 }));
     pillars = data.pillars.map((p) => ({ ...p }));
     particles = [];
@@ -208,27 +208,41 @@
     const PULL_RADIUS = 250;
     player.pulling = keys.has("Space");
 
-    // Cores
+    // Cores with smooth distance-based magnetic acceleration & stopping
     let remaining = 0;
+    const coreDamp = Math.pow(0.06, dt);
     for (const c of cores) {
       if (c.collected) continue;
       remaining++;
       const dx = player.x - c.x;
       const dy = player.y - c.y;
-      const dist = Math.hypot(dx, dy);
+      const dist = Math.hypot(dx, dy) || 1;
 
-      // Active pull when holding Space, or gentle passive pull for opposite pole
-      if (player.pulling && dist < PULL_RADIUS && dist > 1) {
-        const pull = 360 * dt;
-        c.x += (dx / dist) * pull;
-        c.y += (dy / dist) * pull;
-      } else if (c.pole * player.pole === -1 && dist < 170 && dist > 1) {
-        const pull = 160 * dt;
-        c.x += (dx / dist) * pull;
-        c.y += (dy / dist) * pull;
+      if (player.pulling && dist < PULL_RADIUS) {
+        const proximity = Math.max(0, 1 - dist / PULL_RADIUS);
+        const accel = 180 + proximity * proximity * 1450;
+        c.vx += (dx / dist) * accel * dt;
+        c.vy += (dy / dist) * accel * dt;
+      } else if (c.pole * player.pole === -1 && dist < 170) {
+        const proximity = Math.max(0, 1 - dist / 170);
+        const accel = 90 + proximity * 520;
+        c.vx += (dx / dist) * accel * dt;
+        c.vy += (dy / dist) * accel * dt;
       }
 
-      if (dist < player.radius + c.radius) {
+      // Smooth damping & stopping behavior
+      c.vx *= coreDamp;
+      c.vy *= coreDamp;
+      if (Math.hypot(c.vx, c.vy) < 4) {
+        c.vx = 0;
+        c.vy = 0;
+      }
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      resolvePillarCollision(c);
+      clampToArena(c);
+
+      if (Math.hypot(player.x - c.x, player.y - c.y) < player.radius + c.radius) {
         c.collected = true;
         remaining--;
         score += 100;
@@ -243,7 +257,8 @@
       const dy = player.y - d.y;
       const dist = Math.hypot(dx, dy) || 1;
       if (player.pulling && dist < PULL_RADIUS) {
-        const pullForce = 520 * (1 - dist / (PULL_RADIUS * 1.15));
+        const proximity = Math.max(0, 1 - dist / PULL_RADIUS);
+        const pullForce = 160 + proximity * proximity * 760;
         d.vx += (dx / dist) * pullForce * dt;
         d.vy += (dy / dist) * pullForce * dt;
       } else {
