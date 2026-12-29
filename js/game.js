@@ -10,8 +10,6 @@
   const hudLevel = document.getElementById("hud-level");
   const hudScore = document.getElementById("hud-score");
   const hudHp = document.getElementById("hud-hp");
-  const hudEnergy = document.getElementById("hud-energy");
-  const hudEnergyFill = document.getElementById("hud-energy-fill");
   const hudPole = document.getElementById("hud-pole");
   const levelNameEl = document.getElementById("level-name");
 
@@ -55,9 +53,6 @@
       angle: 0,
       pole: data.playerSpawn.pole,
       pulling: false,
-      energy: 100,
-      maxEnergy: 100,
-      energyLocked: false,
       hp: 100
     };
     cores = data.cores.map((c) => ({ ...c, vx: 0, vy: 0, radius: 13, collected: false }));
@@ -84,12 +79,6 @@
     hudLevel.textContent = String(levelIndex + 1);
     hudScore.textContent = String(score);
     hudHp.textContent = String(Math.max(0, Math.round(player ? player.hp : 100)));
-    const pct = player ? Math.round((player.energy / player.maxEnergy) * 100) : 100;
-    if (hudEnergy) hudEnergy.textContent = String(pct);
-    if (hudEnergyFill) {
-      hudEnergyFill.style.width = `${pct}%`;
-      hudEnergyFill.classList.toggle("low", pct < 25);
-    }
     const isNorth = !player || player.pole === 1;
     hudPole.textContent = isNorth ? "NORTH" : "SOUTH";
     hudPole.className = `value ${isNorth ? "pole-north" : "pole-south"}`;
@@ -227,27 +216,9 @@
       player.angle = Math.atan2(player.vy, player.vx);
     }
 
-    // Magnetic pull mechanic (hold Space) with energy consumption & regeneration
+    // Magnetic pull mechanic (hold Space)
     const PULL_RADIUS = 250;
-    const ENERGY_DRAIN = 28; // per second while pulling
-    const ENERGY_REGEN = 18; // per second while idle
-    const wantsPull = keys.has("Space");
-
-    if (wantsPull && !player.energyLocked && player.energy > 0) {
-      player.pulling = true;
-      player.energy = Math.max(0, player.energy - ENERGY_DRAIN * dt);
-      if (player.energy <= 0) {
-        player.pulling = false;
-        player.energyLocked = true;
-      }
-    } else {
-      player.pulling = false;
-      player.energy = Math.min(player.maxEnergy, player.energy + ENERGY_REGEN * dt);
-      if (player.energyLocked && player.energy >= 15) {
-        player.energyLocked = false;
-      }
-    }
-    updateHud();
+    player.pulling = keys.has("Space");
 
     // Cores with smooth distance-based magnetic acceleration & stopping
     let remaining = 0;
