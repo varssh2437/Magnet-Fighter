@@ -62,6 +62,8 @@
       vy: 0,
       radius: 16,
       angle: 0,
+      hp: 100,
+      maxHp: 100,
       patrolPhase: i * 1.9,
       pulled: false
     }));
@@ -344,8 +346,94 @@
         updateHud();
         if (player.hp <= 0) {
           state = "gameover";
-          showOverlay("Hull Breached", `Final score: ${score}. Try flipping polarity earlier to repel drones.`, "Retry Level");
+          showOverlay("Hull Breached", `Final score: ${score}. Try pulling metallic objects into enemies!`, "Retry Level");
           return;
+        }
+      }
+    }
+
+    // Object-to-object solid collisions
+    for (let i = 0; i < objects.length; i++) {
+      for (let j = i + 1; j < objects.length; j++) {
+        const a = objects[i];
+        const b = objects[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const minDist = a.radius + b.radius;
+        if (dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = (minDist - dist) * 0.5;
+          a.x -= nx * overlap;
+          a.y -= ny * overlap;
+          b.x += nx * overlap;
+          b.y += ny * overlap;
+          const tvx = a.vx;
+          const tvy = a.vy;
+          a.vx = b.vx * 0.7;
+          a.vy = b.vy * 0.7;
+          b.vx = tvx * 0.7;
+          b.vy = tvy * 0.7;
+        }
+      }
+    }
+
+    // Enemy-to-enemy separation
+    for (let i = 0; i < drones.length; i++) {
+      for (let j = i + 1; j < drones.length; j++) {
+        const a = drones[i];
+        const b = drones[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const minDist = a.radius + b.radius;
+        if (dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = (minDist - dist) * 0.5;
+          a.x -= nx * overlap;
+          a.y -= ny * overlap;
+          b.x += nx * overlap;
+          b.y += ny * overlap;
+        }
+      }
+    }
+
+    // Metallic object-to-enemy collision damage
+    for (let i = drones.length - 1; i >= 0; i--) {
+      const d = drones[i];
+      for (const o of objects) {
+        const dx = d.x - o.x;
+        const dy = d.y - o.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const minDist = d.radius + o.radius;
+        if (dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+          d.x += nx * overlap * 0.7;
+          d.y += ny * overlap * 0.7;
+          o.x -= nx * overlap * 0.3;
+          o.y -= ny * overlap * 0.3;
+
+          const relSpeed = Math.hypot(o.vx - d.vx, o.vy - d.vy);
+          if (o.metallic && relSpeed > 45) {
+            const dmg = o.type === "steelBall" ? Math.min(60, 22 + relSpeed * 0.14) : Math.min(50, 18 + relSpeed * 0.1);
+            d.hp -= dmg;
+            d.vx += nx * Math.min(260, relSpeed * 0.8);
+            d.vy += ny * Math.min(260, relSpeed * 0.8);
+            o.vx *= -0.45;
+            o.vy *= -0.45;
+            spawnBurst(d.x, d.y, "#f97316", 12);
+            if (d.hp <= 0) {
+              score += 150;
+              spawnBurst(d.x, d.y, "#fbbf24", 22);
+              drones.splice(i, 1);
+              updateHud();
+              break;
+            }
+          }
         }
       }
     }
@@ -687,6 +775,18 @@
       ctx.fillText(d.pole === 1 ? "N" : "S", -4, 0);
 
       ctx.restore();
+
+      // Compact HP bar above damaged robotic enemies
+      if (d.hp < d.maxHp) {
+        const bw = 30;
+        const bh = 4;
+        const bx = d.x - bw / 2;
+        const by = d.y - d.radius - 11;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = d.hp > 40 ? "#34d399" : "#fb7185";
+        ctx.fillRect(bx, by, bw * Math.max(0, d.hp / d.maxHp), bh);
+      }
     }
 
     // Player futuristic fighter sprite with magnetic attack device
