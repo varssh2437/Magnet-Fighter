@@ -18,6 +18,11 @@ const LEVELS = [
     ],
     pillars: [
       { x: 300, y: 270, radius: 30, pole: 0 }
+    ],
+    objects: [
+      { type: "steelBall", x: 360, y: 190, radius: 14, metallic: true },
+      { type: "metalCrate", x: 520, y: 270, radius: 18, metallic: true },
+      { type: "woodCrate", x: 680, y: 270, radius: 18, metallic: false }
     ]
   },
   {
@@ -39,6 +44,11 @@ const LEVELS = [
       { x: 260, y: 200, radius: 28, pole: 1 },
       { x: 260, y: 340, radius: 28, pole: -1 },
       { x: 690, y: 220, radius: 28, pole: 0 }
+    ],
+    objects: [
+      { type: "steelBall", x: 380, y: 270, radius: 14, metallic: true },
+      { type: "metalCrate", x: 580, y: 200, radius: 18, metallic: true },
+      { type: "woodCrate", x: 580, y: 340, radius: 18, metallic: false }
     ]
   },
   {
@@ -62,6 +72,12 @@ const LEVELS = [
       { x: 640, y: 180, radius: 26, pole: 1 },
       { x: 320, y: 360, radius: 26, pole: 1 },
       { x: 640, y: 360, radius: 26, pole: -1 }
+    ],
+    objects: [
+      { type: "steelBall", x: 480, y: 170, radius: 14, metallic: true },
+      { type: "steelBall", x: 480, y: 370, radius: 14, metallic: true },
+      { type: "metalCrate", x: 240, y: 140, radius: 18, metallic: true },
+      { type: "woodCrate", x: 720, y: 400, radius: 18, metallic: false }
     ]
   }
 ];
