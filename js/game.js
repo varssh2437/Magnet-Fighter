@@ -71,10 +71,11 @@
       hp: 100,
       maxHp: 100,
       patrolPhase: i * 1.9,
-      pulled: false
+      pulled: false,
+      pullRewarded: false
     }));
     pillars = data.pillars.map((p) => ({ ...p }));
-    objects = (data.objects || []).map((o) => ({ ...o, vx: 0, vy: 0 }));
+    objects = (data.objects || []).map((o) => ({ ...o, vx: 0, vy: 0, pullRewarded: false }));
     particles = [];
     floatingTexts = [];
     shakeTime = 0;
@@ -287,6 +288,7 @@
         c.collected = true;
         remaining--;
         score += 100;
+        floatingTexts.push({ x: c.x, y: c.y - 18, text: "+100", color: "#38bdf8", life: 0.7 });
         spawnBurst(c.x, c.y, POLE_COLOR[c.pole], 14);
         updateHud();
       }
@@ -305,6 +307,12 @@
           const accel = (150 + proximity * proximity * 1200) * massScale;
           o.vx += (dx / dist) * accel * dt;
           o.vy += (dy / dist) * accel * dt;
+          if (!o.pullRewarded) {
+            o.pullRewarded = true;
+            score += 25;
+            floatingTexts.push({ x: o.x, y: o.y - 22, text: "+25 PULL", color: "#a78bfa", life: 0.75 });
+            updateHud();
+          }
         }
       }
 
@@ -347,6 +355,12 @@
 
       if (player.pulling && dist < PULL_RADIUS) {
         d.pulled = true;
+        if (!d.pullRewarded) {
+          d.pullRewarded = true;
+          score += 40;
+          floatingTexts.push({ x: d.x, y: d.y - 24, text: "+40 PULL", color: "#38bdf8", life: 0.75 });
+          updateHud();
+        }
         const proximity = Math.max(0, 1 - dist / PULL_RADIUS);
         const pullForce = 180 + proximity * proximity * 820;
         d.vx += (dx / dist) * pullForce * dt;
