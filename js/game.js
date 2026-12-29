@@ -181,14 +181,20 @@
       applyMagneticForce(player, p, 14000, dt);
     }
 
-    // Player damping & motion
+    // Player damping, speed cap & motion
     const damp = Math.pow(0.08, dt);
     player.vx *= damp;
     player.vy *= damp;
+    const maxSpeed = 320;
+    const curSpeed = Math.hypot(player.vx, player.vy);
+    if (curSpeed > maxSpeed) {
+      player.vx = (player.vx / curSpeed) * maxSpeed;
+      player.vy = (player.vy / curSpeed) * maxSpeed;
+    }
     player.x += player.vx * dt;
     player.y += player.vy * dt;
-    clampToArena(player);
     resolvePillarCollision(player);
+    clampToArena(player);
 
     // Character facing direction (mouse aim takes priority, else movement vector)
     if (pointer.active) {
@@ -589,6 +595,10 @@
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
+  });
+
+  window.addEventListener("blur", () => {
+    keys.clear();
   });
 
   canvas.addEventListener("mousemove", (e) => {
