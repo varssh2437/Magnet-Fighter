@@ -210,50 +210,6 @@
     const PULL_RADIUS = 250;
     player.pulling = keys.has("Space");
 
-    // Movable objects (steel balls, metallic crates, non-metallic crates)
-    for (const o of objects) {
-      if (o.type === "steelBall") {
-        const g = ctx.createRadialGradient(o.x - 4, o.y - 4, 2, o.x, o.y, o.radius);
-        g.addColorStop(0, "#f8fafc");
-        g.addColorStop(0.5, "#94a3b8");
-        g.addColorStop(1, "#334155");
-        ctx.beginPath();
-        ctx.arc(o.x, o.y, o.radius, 0, Math.PI * 2);
-        ctx.fillStyle = g;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.stroke();
-      } else if (o.type === "metalCrate") {
-        const s = o.radius * 1.9;
-        ctx.fillStyle = "#475569";
-        ctx.strokeStyle = "#94a3b8";
-        ctx.lineWidth = 2;
-        ctx.fillRect(o.x - s / 2, o.y - s / 2, s, s);
-        ctx.strokeRect(o.x - s / 2, o.y - s / 2, s, s);
-        ctx.strokeStyle = "#1e293b";
-        ctx.beginPath();
-        ctx.moveTo(o.x - s / 2 + 4, o.y - s / 2 + 4);
-        ctx.lineTo(o.x + s / 2 - 4, o.y + s / 2 - 4);
-        ctx.moveTo(o.x + s / 2 - 4, o.y - s / 2 + 4);
-        ctx.lineTo(o.x - s / 2 + 4, o.y + s / 2 - 4);
-        ctx.stroke();
-      } else {
-        // Non-metallic wooden/composite crate
-        const s = o.radius * 1.9;
-        ctx.fillStyle = "#78350f";
-        ctx.strokeStyle = "#b45309";
-        ctx.lineWidth = 2;
-        ctx.fillRect(o.x - s / 2, o.y - s / 2, s, s);
-        ctx.strokeRect(o.x - s / 2, o.y - s / 2, s, s);
-        ctx.strokeStyle = "#451a03";
-        ctx.beginPath();
-        ctx.moveTo(o.x - s / 2 + 4, o.y);
-        ctx.lineTo(o.x + s / 2 - 4, o.y);
-        ctx.stroke();
-      }
-    }
-
     // Cores with smooth distance-based magnetic acceleration & stopping
     let remaining = 0;
     const coreDamp = Math.pow(0.06, dt);
@@ -665,51 +621,6 @@
       ctx.lineWidth = 2;
       ctx.strokeStyle = "#f8fafc";
       ctx.stroke();
-    }
-
-    // Movable objects (metallic crates & steel balls respond to magnet; non-metallic stay unaffected)
-    const objDamp = Math.pow(0.08, dt);
-    for (const o of objects) {
-      if (o.metallic && player.pulling) {
-        const dx = player.x - o.x;
-        const dy = player.y - o.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        if (dist < PULL_RADIUS && dist > player.radius + o.radius + 4) {
-          const proximity = Math.max(0, 1 - dist / PULL_RADIUS);
-          const massScale = o.type === "steelBall" ? 1.15 : 0.65;
-          const accel = (150 + proximity * proximity * 1200) * massScale;
-          o.vx += (dx / dist) * accel * dt;
-          o.vy += (dy / dist) * accel * dt;
-        }
-      }
-
-      o.vx *= objDamp;
-      o.vy *= objDamp;
-      if (Math.hypot(o.vx, o.vy) < 3) {
-        o.vx = 0;
-        o.vy = 0;
-      }
-      o.x += o.vx * dt;
-      o.y += o.vy * dt;
-      resolvePillarCollision(o);
-      clampToArena(o);
-
-      // Keep player from overlapping solid objects
-      const pdx = player.x - o.x;
-      const pdy = player.y - o.y;
-      const pDist = Math.hypot(pdx, pdy) || 0.001;
-      const minDist = player.radius + o.radius;
-      if (pDist < minDist) {
-        const nx = pdx / pDist;
-        const ny = pdy / pDist;
-        const push = minDist - pDist;
-        player.x += nx * push * 0.6;
-        player.y += ny * push * 0.6;
-        if (o.metallic) {
-          o.x -= nx * push * 0.4;
-          o.y -= ny * push * 0.4;
-        }
-      }
     }
 
     // Drones
