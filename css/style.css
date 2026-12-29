@@ -154,6 +154,27 @@ body {
   border: 1px solid currentColor;
 }
 
+.icon-btn {
+  appearance: none;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: var(--text);
+  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.icon-btn:hover {
+  border-color: var(--north);
+  transform: translateY(-1px);
+}
+
 .pole-north {
   color: var(--north);
 }

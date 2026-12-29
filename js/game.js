@@ -21,6 +21,74 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlayDesc = document.getElementById("overlay-desc");
   const overlayBtn = document.getElementById("overlay-btn");
+  const muteBtn = document.getElementById("mute-btn");
+
+  // Lightweight Web Audio API SFX synthesizer
+  let audioCtx = null;
+  let muted = false;
+  function playSfx(type) {
+    if (muted) return;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === "flip") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(player && player.pole === 1 ? 360 : 280, now);
+      osc.frequency.exponentialRampToValueAtTime(player && player.pole === 1 ? 620 : 190, now + 0.08);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } else if (type === "collect") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.14);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } else if (type === "hit") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + 0.12);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    } else if (type === "ko") {
+      osc.type = "square";
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(64, now + 0.24);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else if (type === "win") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.08);
+      osc.frequency.setValueAtTime(659, now + 0.16);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    }
+  }
+  if (muteBtn) {
+    muteBtn.addEventListener("click", () => {
+      muted = !muted;
+      muteBtn.textContent = muted ? "🔇" : "🔊";
+    });
+  }
 
   const ARENA_W = canvas.width;
   const ARENA_H = canvas.height;
@@ -157,6 +225,7 @@
   function flipPolarity() {
     if (state !== "playing" || !player) return;
     player.pole *= -1;
+    playSfx("flip");
     spawnBurst(player.x, player.y, POLE_COLOR[player.pole], 10);
     updateHud();
   }
@@ -367,6 +436,7 @@
         c.collected = true;
         remaining--;
         score += 100;
+        playSfx("collect");
         floatingTexts.push({ x: c.x, y: c.y - 18, text: "+100", color: "#38bdf8", life: 0.7 });
         spawnBurst(c.x, c.y, POLE_COLOR[c.pole], 14);
         updateHud();
@@ -468,6 +538,7 @@
         player.hp -= 20;
         hitCooldown = 0.75;
         shakeTime = 0.22;
+        playSfx("hit");
         floatingTexts.push({ x: player.x, y: player.y - 24, text: "-20", color: "#fb7185", life: 0.7 });
         spawnBurst(player.x, player.y, "#fbbf24", 16);
         updateHud();
@@ -553,11 +624,13 @@
             o.vx *= -0.45;
             o.vy *= -0.45;
             shakeTime = 0.1;
+            playSfx("hit");
             floatingTexts.push({ x: d.x, y: d.y - 22, text: `-${Math.round(dmg)}`, color: "#fbbf24", life: 0.65 });
             spawnBurst(d.x, d.y, "#f97316", 12);
             if (d.hp <= 0) {
               score += 150;
               shakeTime = 0.18;
+              playSfx("ko");
               floatingTexts.push({ x: d.x, y: d.y - 26, text: "+150 KO", color: "#34d399", life: 0.9 });
               spawnBurst(d.x, d.y, "#fbbf24", 22);
               drones.splice(i, 1);
@@ -587,6 +660,7 @@
     }
 
     if (remaining === 0) {
+      playSfx("win");
       if (levelIndex + 1 < LEVELS.length) {
         state = "levelComplete";
         showOverlay("Level Cleared!", `Score: ${score}. Ready for Level ${levelIndex + 2}?`, "Next Level");
