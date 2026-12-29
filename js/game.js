@@ -10,6 +10,7 @@
   const hudLevel = document.getElementById("hud-level");
   const hudScore = document.getElementById("hud-score");
   const hudHp = document.getElementById("hud-hp");
+  const hudEnergyBar = document.getElementById("hud-energy-bar");
   const hudPole = document.getElementById("hud-pole");
   const levelNameEl = document.getElementById("level-name");
 
@@ -55,6 +56,9 @@
       angle: 0,
       pole: data.playerSpawn.pole,
       pulling: false,
+      energy: 100,
+      maxEnergy: 100,
+      energyLocked: false,
       hp: 100
     };
     cores = data.cores.map((c) => ({ ...c, vx: 0, vy: 0, radius: 13, collected: false }));
@@ -83,6 +87,11 @@
     hudLevel.textContent = String(levelIndex + 1);
     hudScore.textContent = String(score);
     hudHp.textContent = String(Math.max(0, Math.round(player ? player.hp : 100)));
+    if (hudEnergyBar && player) {
+      const pct = Math.max(0, Math.min(100, (player.energy / player.maxEnergy) * 100));
+      hudEnergyBar.style.width = `${pct}%`;
+      hudEnergyBar.classList.toggle("low", pct < 25 || player.energyLocked);
+    }
     const isNorth = !player || player.pole === 1;
     hudPole.textContent = isNorth ? "NORTH" : "SOUTH";
     hudPole.className = `value ${isNorth ? "pole-north" : "pole-south"}`;
@@ -221,9 +230,24 @@
       player.angle = Math.atan2(player.vy, player.vx);
     }
 
-    // Magnetic pull mechanic (hold Space)
+    // Magnetic pull mechanic (hold Space) with balanced energy drain & regen
     const PULL_RADIUS = 250;
-    player.pulling = keys.has("Space");
+    const wantsPull = keys.has("Space");
+    if (wantsPull && !player.energyLocked && player.energy > 0) {
+      player.pulling = true;
+      player.energy = Math.max(0, player.energy - 32 * dt);
+      if (player.energy <= 0) {
+        player.energyLocked = true;
+        player.pulling = false;
+      }
+    } else {
+      player.pulling = false;
+      player.energy = Math.min(player.maxEnergy, player.energy + 24 * dt);
+      if (player.energyLocked && player.energy >= 20) {
+        player.energyLocked = false;
+      }
+    }
+    updateHud();
 
     // Cores with smooth distance-based magnetic acceleration & stopping
     let remaining = 0;

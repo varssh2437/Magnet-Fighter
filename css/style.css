@@ -100,6 +100,31 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.energy-stat {
+  min-width: 96px;
+}
+
+.energy-track {
+  width: 96px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  overflow: hidden;
+}
+
+.energy-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--north), #818cf8);
+  transition: width 0.08s linear;
+}
+
+.energy-fill.low {
+  background: linear-gradient(90deg, #f59e0b, var(--south));
+}
+
 .pole-north {
   color: var(--north);
 }
