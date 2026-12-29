@@ -56,7 +56,15 @@
       hp: 100
     };
     cores = data.cores.map((c) => ({ ...c, vx: 0, vy: 0, radius: 13, collected: false }));
-    drones = data.drones.map((d) => ({ ...d, vx: 0, vy: 0, radius: 16 }));
+    drones = data.drones.map((d, i) => ({
+      ...d,
+      vx: 0,
+      vy: 0,
+      radius: 16,
+      angle: 0,
+      patrolPhase: i * 1.9,
+      pulled: false
+    }));
     pillars = data.pillars.map((p) => ({ ...p }));
     objects = (data.objects || []).map((o) => ({ ...o, vx: 0, vy: 0 }));
     particles = [];
@@ -298,21 +306,30 @@
       }
     }
 
-    // Drones
+    // Robotic enemies (basic patrol/chase movement + magnetic pull attraction)
+    const nowSec = performance.now() / 1000;
     for (const d of drones) {
       const dx = player.x - d.x;
       const dy = player.y - d.y;
       const dist = Math.hypot(dx, dy) || 1;
+      d.angle = Math.atan2(dy, dx);
+
       if (player.pulling && dist < PULL_RADIUS) {
+        d.pulled = true;
         const proximity = Math.max(0, 1 - dist / PULL_RADIUS);
-        const pullForce = 160 + proximity * proximity * 760;
+        const pullForce = 180 + proximity * proximity * 820;
         d.vx += (dx / dist) * pullForce * dt;
         d.vy += (dy / dist) * pullForce * dt;
       } else {
+        d.pulled = false;
         applyMagneticForce(d, player, 18000, dt);
+        // Basic robotic weave/patrol while advancing
+        const perpX = -dy / dist;
+        const perpY = dx / dist;
+        const weave = Math.sin(nowSec * 2.2 + d.patrolPhase) * 35;
+        d.vx += ((dx / dist) * d.speed + perpX * weave) * dt;
+        d.vy += ((dy / dist) * d.speed + perpY * weave) * dt;
       }
-      d.vx += (dx / dist) * d.speed * dt;
-      d.vy += (dy / dist) * d.speed * dt;
       d.vx *= Math.pow(0.25, dt);
       d.vy *= Math.pow(0.25, dt);
       d.x += d.vx * dt;
@@ -623,16 +640,52 @@
       ctx.stroke();
     }
 
-    // Drones
+    // Robotic enemies
     for (const d of drones) {
+      const pColor = POLE_COLOR[d.pole];
       ctx.save();
       ctx.translate(d.x, d.y);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = POLE_COLOR[d.pole];
-      ctx.fillRect(-d.radius * 0.78, -d.radius * 0.78, d.radius * 1.56, d.radius * 1.56);
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-d.radius * 0.78, -d.radius * 0.78, d.radius * 1.56, d.radius * 1.56);
+
+      // Lock-on ring when magnetically pulled
+      if (d.pulled) {
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius + 7, 0, Math.PI * 2);
+        ctx.strokeStyle = POLE_COLOR[player.pole];
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.rotate(d.angle);
+
+      // Side metallic thruster pods
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(-12, -16, 14, 6);
+      ctx.fillRect(-12, 10, 14, 6);
+
+      // Robotic armored body
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = pColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-14, -12, 26, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing optical sensor eye facing player
+      ctx.beginPath();
+      ctx.arc(7, 0, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = d.pulled ? "#fbbf24" : pColor;
+      ctx.fill();
+
+      // Polarity core stripe
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(d.pole === 1 ? "N" : "S", -4, 0);
+
       ctx.restore();
     }
 
