@@ -47,6 +47,7 @@
   let particles = [];
   let floatingTexts = [];
   let shakeTime = 0;
+  let tutorial = { moved: false, pulledMetal: false, hitRobot: false };
 
   function loadLevel(index) {
     const data = LEVELS[index];
@@ -85,6 +86,7 @@
     shakeTime = 0;
     hitCooldown = 0;
     elapsedSec = 0;
+    tutorial = { moved: false, pulledMetal: false, hitRobot: false };
     const objSuffix = data.objective ? ` — ${data.objective}` : "";
     levelNameEl.textContent = `Level ${data.id}: ${data.name}${objSuffix}`;
     updateHud();
@@ -269,6 +271,14 @@
     }
     updateHud();
 
+    // Track tutorial movement step
+    if (levelIndex === 0 && !tutorial.moved) {
+      const data = LEVELS[0];
+      if (Math.hypot(player.x - data.playerSpawn.x, player.y - data.playerSpawn.y) > 45) {
+        tutorial.moved = true;
+      }
+    }
+
     // Cores with smooth distance-based magnetic acceleration & stopping
     let remaining = 0;
     const coreDamp = Math.pow(0.06, dt);
@@ -328,6 +338,7 @@
           o.vy += (dy / dist) * accel * dt;
           if (!o.pullRewarded) {
             o.pullRewarded = true;
+            if (levelIndex === 0) tutorial.pulledMetal = true;
             score += 25;
             floatingTexts.push({ x: o.x, y: o.y - 22, text: "+25 PULL", color: "#a78bfa", life: 0.75 });
             updateHud();
@@ -892,7 +903,73 @@
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, ft.x, ft.y);
     }
+    // Interactive Level 1 tutorial banner & magnetic target highlights
+    if (state === "playing" && levelIndex === 0) {
+      drawTutorialOverlay();
+    }
+
     ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function drawTutorialOverlay() {
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+    let stepLabel = "STEP 1/3";
+    let promptText = "Press [W A S D] or [Arrow Keys] to move your fighter";
+    let highlightTarget = null;
+
+    if (!tutorial.moved) {
+      stepLabel = "STEP 1/3 • MOVEMENT";
+      promptText = "Press [WASD] or [Arrows] to move across the arena";
+    } else if (!tutorial.pulledMetal) {
+      stepLabel = "STEP 2/3 • MAGNETIC PULL";
+      promptText = "Hold [SPACE] near a highlighted metallic object to pull it";
+      highlightTarget = objects.find((o) => o.metallic) || null;
+    } else {
+      stepLabel = "STEP 3/3 • COMBAT & CORES";
+      promptText = "Ram metallic objects into bots or collect all cores to finish!";
+      highlightTarget = drones[0] || cores.find((c) => !c.collected) || null;
+    }
+
+    // Highlight current magnetic target on canvas
+    if (highlightTarget) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(highlightTarget.x, highlightTarget.y, highlightTarget.radius + 10 + pulse * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TARGET", highlightTarget.x, highlightTarget.y - highlightTarget.radius - 16);
+      ctx.restore();
+    }
+
+    // Contextual instruction pill near top-center
+    const bw = 540;
+    const bh = 40;
+    const bx = (ARENA_W - bw) / 2;
+    const by = 24;
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(stepLabel, ARENA_W / 2, by + 14);
+
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "600 12px sans-serif";
+    ctx.fillText(promptText, ARENA_W / 2, by + 30);
     ctx.restore();
   }
 
