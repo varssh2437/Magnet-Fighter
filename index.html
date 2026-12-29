@@ -15,27 +15,33 @@
       </div>
 
       <div class="stats">
-        <div class="stat">
-          <span class="label">LEVEL</span>
-          <span id="hud-level" class="value">1</span>
+        <div class="stat meter-stat">
+          <span class="label">♥ HP <span id="hud-hp" class="inline-val">100</span></span>
+          <div class="meter-track">
+            <div id="hud-hp-bar" class="meter-fill hp-fill"></div>
+          </div>
         </div>
-        <div class="stat">
-          <span class="label">SCORE</span>
-          <span id="hud-score" class="value">0</span>
-        </div>
-        <div class="stat">
-          <span class="label">HP</span>
-          <span id="hud-hp" class="value">100</span>
-        </div>
-        <div class="stat energy-stat">
-          <span class="label">ENERGY</span>
-          <div class="energy-track">
-            <div id="hud-energy-bar" class="energy-fill"></div>
+        <div class="stat meter-stat">
+          <span class="label">⚡ MAG <span id="hud-energy-pct" class="inline-val">100%</span></span>
+          <div class="meter-track">
+            <div id="hud-energy-bar" class="meter-fill energy-fill"></div>
           </div>
         </div>
         <div class="stat">
-          <span class="label">POLE</span>
-          <span id="hud-pole" class="value pole-north">NORTH</span>
+          <span class="label">★ SCORE</span>
+          <span id="hud-score" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">◷ TIME</span>
+          <span id="hud-timer" class="value">00:00</span>
+        </div>
+        <div class="stat">
+          <span class="label">◈ LVL</span>
+          <span id="hud-level" class="value">1</span>
+        </div>
+        <div class="stat">
+          <span class="label">Ω POLE</span>
+          <span id="hud-pole" class="value pole-pill pole-north">NORTH</span>
         </div>
       </div>
     </header>

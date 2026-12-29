@@ -90,8 +90,17 @@ body {
 
 .stat .label {
   font-size: 0.65rem;
-  letter-spacing: 0.09em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inline-val {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .stat .value {
@@ -100,12 +109,13 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.energy-stat {
-  min-width: 96px;
+.meter-stat {
+  min-width: 108px;
+  align-items: stretch;
 }
 
-.energy-track {
-  width: 96px;
+.meter-track {
+  width: 108px;
   height: 10px;
   margin-top: 4px;
   border-radius: 999px;
@@ -114,15 +124,34 @@ body {
   overflow: hidden;
 }
 
-.energy-fill {
+.meter-fill {
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, var(--north), #818cf8);
   transition: width 0.08s linear;
+}
+
+.hp-fill {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+.hp-fill.low {
+  background: linear-gradient(90deg, #ef4444, #fb7185);
+}
+
+.energy-fill {
+  background: linear-gradient(90deg, var(--north), #818cf8);
 }
 
 .energy-fill.low {
   background: linear-gradient(90deg, #f59e0b, var(--south));
+}
+
+.pole-pill {
+  font-size: 0.78rem !important;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid currentColor;
 }
 
 .pole-north {

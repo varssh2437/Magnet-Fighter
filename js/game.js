@@ -9,8 +9,11 @@
 
   const hudLevel = document.getElementById("hud-level");
   const hudScore = document.getElementById("hud-score");
+  const hudTimer = document.getElementById("hud-timer");
   const hudHp = document.getElementById("hud-hp");
+  const hudHpBar = document.getElementById("hud-hp-bar");
   const hudEnergyBar = document.getElementById("hud-energy-bar");
+  const hudEnergyPct = document.getElementById("hud-energy-pct");
   const hudPole = document.getElementById("hud-pole");
   const levelNameEl = document.getElementById("level-name");
 
@@ -32,6 +35,7 @@
   let state = "title"; // title | playing | levelComplete | gameover | victory
   let levelIndex = 0;
   let score = 0;
+  let elapsedSec = 0;
   let lastTime = 0;
   let hitCooldown = 0;
 
@@ -80,6 +84,7 @@
     floatingTexts = [];
     shakeTime = 0;
     hitCooldown = 0;
+    elapsedSec = 0;
     levelNameEl.textContent = `Level ${data.id} — ${data.name}`;
     updateHud();
   }
@@ -87,15 +92,27 @@
   function updateHud() {
     hudLevel.textContent = String(levelIndex + 1);
     hudScore.textContent = String(score);
-    hudHp.textContent = String(Math.max(0, Math.round(player ? player.hp : 100)));
+    const hpVal = Math.max(0, Math.round(player ? player.hp : 100));
+    hudHp.textContent = String(hpVal);
+    if (hudHpBar) {
+      hudHpBar.style.width = `${hpVal}%`;
+      hudHpBar.classList.toggle("low", hpVal <= 30);
+    }
+    if (hudTimer) {
+      const total = Math.floor(elapsedSec);
+      const mm = String(Math.floor(total / 60)).padStart(2, "0");
+      const ss = String(total % 60).padStart(2, "0");
+      hudTimer.textContent = `${mm}:${ss}`;
+    }
     if (hudEnergyBar && player) {
       const pct = Math.max(0, Math.min(100, (player.energy / player.maxEnergy) * 100));
       hudEnergyBar.style.width = `${pct}%`;
       hudEnergyBar.classList.toggle("low", pct < 25 || player.energyLocked);
+      if (hudEnergyPct) hudEnergyPct.textContent = `${Math.round(pct)}%`;
     }
     const isNorth = !player || player.pole === 1;
     hudPole.textContent = isNorth ? "NORTH" : "SOUTH";
-    hudPole.className = `value ${isNorth ? "pole-north" : "pole-south"}`;
+    hudPole.className = `value pole-pill ${isNorth ? "pole-north" : "pole-south"}`;
   }
 
   function showOverlay(title, desc, btnText) {
@@ -187,6 +204,7 @@
 
     if (hitCooldown > 0) hitCooldown -= dt;
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    elapsedSec += dt;
 
     // Player input
     let ix = 0;
