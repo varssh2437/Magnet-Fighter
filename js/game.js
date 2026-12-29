@@ -104,7 +104,8 @@
   }
 
   function clampToArena(entity) {
-    const r = entity.radius;
+    const pad = 16;
+    const r = entity.radius + pad;
     if (entity.x < r) {
       entity.x = r;
       entity.vx = Math.abs(entity.vx) * 0.4;
@@ -260,29 +261,149 @@
     }
   }
 
-  function drawGrid() {
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+  function drawArenaFloor() {
+    // Deep metallic base with center spotlight
+    const bgGrad = ctx.createRadialGradient(
+      ARENA_W / 2, ARENA_H / 2, 40,
+      ARENA_W / 2, ARENA_H / 2, ARENA_W * 0.62
+    );
+    bgGrad.addColorStop(0, "#101b33");
+    bgGrad.addColorStop(0.55, "#091122");
+    bgGrad.addColorStop(1, "#050914");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+
+    // Minor grid flooring
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.06)";
     ctx.lineWidth = 1;
-    const step = 48;
-    for (let x = step; x < ARENA_W; x += step) {
+    const minor = 24;
+    for (let x = minor; x < ARENA_W; x += minor) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, ARENA_H);
       ctx.stroke();
     }
-    for (let y = step; y < ARENA_H; y += step) {
+    for (let y = minor; y < ARENA_H; y += minor) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(ARENA_W, y);
       ctx.stroke();
     }
+
+    // Major industrial deck plates
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.lineWidth = 1.5;
+    const major = 96;
+    for (let x = major; x < ARENA_W; x += major) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, ARENA_H);
+      ctx.stroke();
+    }
+    for (let y = major; y < ARENA_H; y += major) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(ARENA_W, y);
+      ctx.stroke();
+    }
+
+    // Industrial recessed floor vents (left & right)
+    const drawVent = (vx, vy, vw, vh) => {
+      ctx.fillStyle = "rgba(2, 6, 16, 0.65)";
+      ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(vx, vy, vw, vh);
+      ctx.strokeRect(vx, vy, vw, vh);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.15)";
+      for (let i = 8; i < vh; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(vx + 6, vy + i);
+        ctx.lineTo(vx + vw - 6, vy + i);
+        ctx.stroke();
+      }
+    };
+    drawVent(52, 60, 72, 48);
+    drawVent(ARENA_W - 124, 60, 72, 48);
+    drawVent(52, ARENA_H - 108, 72, 48);
+    drawVent(ARENA_W - 124, ARENA_H - 108, 72, 48);
+
+    // Center magnetic induction ring emblem
+    const cx = ARENA_W / 2;
+    const cy = ARENA_H / 2;
+    ctx.save();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.18)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 88, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(251, 113, 133, 0.18)";
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
+    ctx.font = "700 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("G0821 // MAG-FIELD", cx, cy);
+    ctx.restore();
+  }
+
+  function drawArenaBoundaries() {
+    const pad = 10;
+
+    // Outer steel frame
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, ARENA_W - 14, ARENA_H - 14);
+
+    // Inner glowing energy rail
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(pad + 4, pad + 4, ARENA_W - (pad + 4) * 2, ARENA_H - (pad + 4) * 2);
+
+    // Side magnetic coil emitters
+    const emitCoil = (x, y, w, h, color) => {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = color;
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    };
+    emitCoil(0, ARENA_H / 2 - 42, 8, 84, "rgba(56, 189, 248, 0.7)");
+    emitCoil(ARENA_W - 8, ARENA_H / 2 - 42, 8, 84, "rgba(251, 113, 133, 0.7)");
+    emitCoil(ARENA_W / 2 - 54, 0, 108, 8, "rgba(167, 139, 250, 0.65)");
+    emitCoil(ARENA_W / 2 - 54, ARENA_H - 8, 108, 8, "rgba(167, 139, 250, 0.65)");
+
+    // Industrial corner pylons
+    const corners = [
+      [14, 14],
+      [ARENA_W - 14, 14],
+      [14, ARENA_H - 14],
+      [ARENA_W - 14, ARENA_H - 14]
+    ];
+    for (const [cx, cy] of corners) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fillStyle = "#0f172a";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#94a3b8";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fill();
+    }
   }
 
   function draw() {
     ctx.clearRect(0, 0, ARENA_W, ARENA_H);
-    ctx.fillStyle = "#060a12";
-    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-    drawGrid();
+    drawArenaFloor();
+    drawArenaBoundaries();
 
     if (!player) return;
 
