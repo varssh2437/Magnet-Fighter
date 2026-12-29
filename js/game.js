@@ -1156,8 +1156,20 @@
       e.preventDefault();
     }
     keys.add(e.code);
-    if (e.code === "KeyR" && state === "playing") {
+    if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
+      if (state === "playing") {
+        state = "paused";
+        keys.clear();
+        showOverlay("Paused", "Take a breather. Press P, Esc, or Resume to continue.", "Resume");
+      } else if (state === "paused") {
+        state = "playing";
+        hideOverlay();
+      }
+    }
+    if (e.code === "KeyR" && (state === "playing" || state === "paused")) {
       loadLevel(levelIndex);
+      state = "playing";
+      hideOverlay();
     }
   });
 
@@ -1181,6 +1193,11 @@
   });
 
   overlayBtn.addEventListener("click", () => {
+    if (state === "paused") {
+      state = "playing";
+      hideOverlay();
+      return;
+    }
     if (state === "title" || state === "victory") {
       score = 0;
       loadLevel(0);
