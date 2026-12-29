@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0821: Magnet Fighter</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="badge">G0821</span>
+        <h1>Magnet Fighter</h1>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="label">LEVEL</span>
+          <span id="hud-level" class="value">1</span>
+        </div>
+        <div class="stat">
+          <span class="label">SCORE</span>
+          <span id="hud-score" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">HP</span>
+          <span id="hud-hp" class="value">100</span>
+        </div>
+        <div class="stat">
+          <span class="label">POLE</span>
+          <span id="hud-pole" class="value pole-north">NORTH</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="960" height="540" aria-label="Magnet Fighter Arena"></canvas>
+
+      <div id="overlay" class="overlay visible">
+        <div class="overlay-card">
+          <p class="overlay-kicker">G0821 • PHASE 1</p>
+          <h2 id="overlay-title">Magnet Fighter</h2>
+          <p id="overlay-desc">
+            Switch polarity to pull opposite cores and repel same-pole drones.
+          </p>
+          <div class="controls-grid">
+            <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+            <span><kbd>Space</kbd> / <kbd>Click</kbd> Flip Pole</span>
+            <span><kbd>R</kbd> Restart Level</span>
+          </div>
+          <button id="overlay-btn" type="button">Start Arena</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <span id="level-name">Level 1 — Polar Induction</span>
+      <span class="hint">Opposite poles attract • Like poles repel</span>
+    </footer>
+  </div>
+
+  <script src="js/levels.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,410 @@
+/**
+ * G0821: Magnet Fighter — Phase 1 Core Loop
+ */
+(function () {
+  "use strict";
+
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const hudLevel = document.getElementById("hud-level");
+  const hudScore = document.getElementById("hud-score");
+  const hudHp = document.getElementById("hud-hp");
+  const hudPole = document.getElementById("hud-pole");
+  const levelNameEl = document.getElementById("level-name");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlayDesc = document.getElementById("overlay-desc");
+  const overlayBtn = document.getElementById("overlay-btn");
+
+  const ARENA_W = canvas.width;
+  const ARENA_H = canvas.height;
+  const POLE_COLOR = {
+    1: "#38bdf8",
+    "-1": "#fb7185",
+    0: "#64748b"
+  };
+
+  const keys = new Set();
+  let state = "title"; // title | playing | levelComplete | gameover | victory
+  let levelIndex = 0;
+  let score = 0;
+  let lastTime = 0;
+  let hitCooldown = 0;
+
+  let player = null;
+  let cores = [];
+  let drones = [];
+  let pillars = [];
+  let particles = [];
+
+  function loadLevel(index) {
+    const data = LEVELS[index];
+    levelIndex = index;
+    player = {
+      x: data.playerSpawn.x,
+      y: data.playerSpawn.y,
+      vx: 0,
+      vy: 0,
+      radius: 18,
+      pole: data.playerSpawn.pole,
+      hp: 100
+    };
+    cores = data.cores.map((c) => ({ ...c, radius: 13, collected: false }));
+    drones = data.drones.map((d) => ({ ...d, vx: 0, vy: 0, radius: 16 }));
+    pillars = data.pillars.map((p) => ({ ...p }));
+    particles = [];
+    hitCooldown = 0;
+    levelNameEl.textContent = `Level ${data.id} — ${data.name}`;
+    updateHud();
+  }
+
+  function updateHud() {
+    hudLevel.textContent = String(levelIndex + 1);
+    hudScore.textContent = String(score);
+    hudHp.textContent = String(Math.max(0, Math.round(player ? player.hp : 100)));
+    const isNorth = !player || player.pole === 1;
+    hudPole.textContent = isNorth ? "NORTH" : "SOUTH";
+    hudPole.className = `value ${isNorth ? "pole-north" : "pole-south"}`;
+  }
+
+  function showOverlay(title, desc, btnText) {
+    overlayTitle.textContent = title;
+    overlayDesc.textContent = desc;
+    overlayBtn.textContent = btnText;
+    overlay.classList.add("visible");
+  }
+
+  function hideOverlay() {
+    overlay.classList.remove("visible");
+  }
+
+  function spawnBurst(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 70 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+        color
+      });
+    }
+  }
+
+  function flipPolarity() {
+    if (state !== "playing" || !player) return;
+    player.pole *= -1;
+    spawnBurst(player.x, player.y, POLE_COLOR[player.pole], 10);
+    updateHud();
+  }
+
+  function clampToArena(entity) {
+    const r = entity.radius;
+    if (entity.x < r) {
+      entity.x = r;
+      entity.vx = Math.abs(entity.vx) * 0.4;
+    } else if (entity.x > ARENA_W - r) {
+      entity.x = ARENA_W - r;
+      entity.vx = -Math.abs(entity.vx) * 0.4;
+    }
+    if (entity.y < r) {
+      entity.y = r;
+      entity.vy = Math.abs(entity.vy) * 0.4;
+    } else if (entity.y > ARENA_H - r) {
+      entity.y = ARENA_H - r;
+      entity.vy = -Math.abs(entity.vy) * 0.4;
+    }
+  }
+
+  function resolvePillarCollision(entity) {
+    for (const p of pillars) {
+      const dx = entity.x - p.x;
+      const dy = entity.y - p.y;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      const minDist = entity.radius + p.radius;
+      if (dist < minDist) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        entity.x = p.x + nx * minDist;
+        entity.y = p.y + ny * minDist;
+        entity.vx += nx * 40;
+        entity.vy += ny * 40;
+      }
+    }
+  }
+
+  function applyMagneticForce(target, source, strength, dt) {
+    if (source.pole === 0 || target.pole === 0) return;
+    const dx = source.x - target.x;
+    const dy = source.y - target.y;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < 100 || distSq > 260 * 260) return;
+    const dist = Math.sqrt(distSq);
+    // Opposite poles attract (+1), same poles repel (-1)
+    const sign = source.pole * target.pole === -1 ? 1 : -1;
+    const force = (strength / Math.max(dist, 42)) * sign;
+    target.vx += (dx / dist) * force * dt;
+    target.vy += (dy / dist) * force * dt;
+  }
+
+  function update(dt) {
+    if (state !== "playing") return;
+
+    if (hitCooldown > 0) hitCooldown -= dt;
+
+    // Player input
+    let ix = 0;
+    let iy = 0;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) iy -= 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) iy += 1;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) ix -= 1;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
+
+    const len = Math.hypot(ix, iy);
+    if (len > 0) {
+      ix /= len;
+      iy /= len;
+      player.vx += ix * 920 * dt;
+      player.vy += iy * 920 * dt;
+    }
+
+    // Magnetic pillars affect player
+    for (const p of pillars) {
+      applyMagneticForce(player, p, 14000, dt);
+    }
+
+    // Player damping & motion
+    const damp = Math.pow(0.08, dt);
+    player.vx *= damp;
+    player.vy *= damp;
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+    clampToArena(player);
+    resolvePillarCollision(player);
+
+    // Cores
+    let remaining = 0;
+    for (const c of cores) {
+      if (c.collected) continue;
+      remaining++;
+      const dx = player.x - c.x;
+      const dy = player.y - c.y;
+      const dist = Math.hypot(dx, dy);
+
+      // Gentle magnetic pull if opposite pole
+      if (c.pole * player.pole === -1 && dist < 170 && dist > 1) {
+        const pull = 160 * dt;
+        c.x += (dx / dist) * pull;
+        c.y += (dy / dist) * pull;
+      }
+
+      if (dist < player.radius + c.radius) {
+        c.collected = true;
+        remaining--;
+        score += 100;
+        spawnBurst(c.x, c.y, POLE_COLOR[c.pole], 14);
+        updateHud();
+      }
+    }
+
+    // Drones
+    for (const d of drones) {
+      applyMagneticForce(d, player, 18000, dt);
+      const dx = player.x - d.x;
+      const dy = player.y - d.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      d.vx += (dx / dist) * d.speed * dt;
+      d.vy += (dy / dist) * d.speed * dt;
+      d.vx *= Math.pow(0.25, dt);
+      d.vy *= Math.pow(0.25, dt);
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      clampToArena(d);
+      resolvePillarCollision(d);
+
+      if (dist < player.radius + d.radius && hitCooldown <= 0) {
+        player.hp -= 20;
+        hitCooldown = 0.75;
+        spawnBurst(player.x, player.y, "#fbbf24", 16);
+        updateHud();
+        if (player.hp <= 0) {
+          state = "gameover";
+          showOverlay("Hull Breached", `Final score: ${score}. Try flipping polarity earlier to repel drones.`, "Retry Level");
+          return;
+        }
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    if (remaining === 0) {
+      if (levelIndex + 1 < LEVELS.length) {
+        state = "levelComplete";
+        showOverlay("Level Cleared!", `Score: ${score}. Ready for Level ${levelIndex + 2}?`, "Next Level");
+      } else {
+        state = "victory";
+        showOverlay("Arena Conquered!", `You cleared all ${LEVELS.length} levels with ${score} points!`, "Play Again");
+      }
+    }
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+    ctx.lineWidth = 1;
+    const step = 48;
+    for (let x = step; x < ARENA_W; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, ARENA_H);
+      ctx.stroke();
+    }
+    for (let y = step; y < ARENA_H; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(ARENA_W, y);
+      ctx.stroke();
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, ARENA_W, ARENA_H);
+    ctx.fillStyle = "#060a12";
+    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+    drawGrid();
+
+    if (!player) return;
+
+    // Field ring around player
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, 120, 0, Math.PI * 2);
+    ctx.strokeStyle = player.pole === 1 ? "rgba(56, 189, 248, 0.14)" : "rgba(251, 113, 133, 0.14)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 8]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Pillars
+    for (const p of pillars) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#1e293b";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = POLE_COLOR[p.pole];
+      ctx.stroke();
+      if (p.pole !== 0) {
+        ctx.fillStyle = POLE_COLOR[p.pole];
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(p.pole === 1 ? "N" : "S", p.x, p.y);
+      }
+    }
+
+    // Cores
+    for (const c of cores) {
+      if (c.collected) continue;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
+      ctx.fillStyle = POLE_COLOR[c.pole];
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#f8fafc";
+      ctx.stroke();
+    }
+
+    // Drones
+    for (const d of drones) {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = POLE_COLOR[d.pole];
+      ctx.fillRect(-d.radius * 0.78, -d.radius * 0.78, d.radius * 1.56, d.radius * 1.56);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-d.radius * 0.78, -d.radius * 0.78, d.radius * 1.56, d.radius * 1.56);
+      ctx.restore();
+    }
+
+    // Player
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+    ctx.fillStyle = POLE_COLOR[player.pole];
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = hitCooldown > 0 ? "#fbbf24" : "#f8fafc";
+    ctx.stroke();
+    ctx.fillStyle = "#060a12";
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(player.pole === 1 ? "N" : "S", player.x, player.y);
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+    keys.add(e.code);
+    if (e.code === "Space" && !e.repeat) flipPolarity();
+    if (e.code === "KeyR" && state === "playing") {
+      loadLevel(levelIndex);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys.delete(e.code);
+  });
+
+  canvas.addEventListener("mousedown", () => {
+    flipPolarity();
+  });
+
+  overlayBtn.addEventListener("click", () => {
+    if (state === "title" || state === "victory") {
+      score = 0;
+      loadLevel(0);
+    } else if (state === "levelComplete") {
+      loadLevel(levelIndex + 1);
+    } else if (state === "gameover") {
+      loadLevel(levelIndex);
+    }
+    state = "playing";
+    hideOverlay();
+  });
+
+  loadLevel(0);
+  requestAnimationFrame(loop);
+})();
