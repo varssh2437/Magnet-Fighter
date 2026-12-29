@@ -40,6 +40,8 @@
   let pillars = [];
   let objects = [];
   let particles = [];
+  let floatingTexts = [];
+  let shakeTime = 0;
 
   function loadLevel(index) {
     const data = LEVELS[index];
@@ -70,6 +72,8 @@
     pillars = data.pillars.map((p) => ({ ...p }));
     objects = (data.objects || []).map((o) => ({ ...o, vx: 0, vy: 0 }));
     particles = [];
+    floatingTexts = [];
+    shakeTime = 0;
     hitCooldown = 0;
     levelNameEl.textContent = `Level ${data.id} — ${data.name}`;
     updateHud();
@@ -172,6 +176,7 @@
     if (state !== "playing") return;
 
     if (hitCooldown > 0) hitCooldown -= dt;
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
     // Player input
     let ix = 0;
@@ -342,6 +347,8 @@
       if (dist < player.radius + d.radius && hitCooldown <= 0) {
         player.hp -= 20;
         hitCooldown = 0.75;
+        shakeTime = 0.22;
+        floatingTexts.push({ x: player.x, y: player.y - 24, text: "-20", color: "#fb7185", life: 0.7 });
         spawnBurst(player.x, player.y, "#fbbf24", 16);
         updateHud();
         if (player.hp <= 0) {
@@ -425,9 +432,13 @@
             d.vy += ny * Math.min(260, relSpeed * 0.8);
             o.vx *= -0.45;
             o.vy *= -0.45;
+            shakeTime = 0.1;
+            floatingTexts.push({ x: d.x, y: d.y - 22, text: `-${Math.round(dmg)}`, color: "#fbbf24", life: 0.65 });
             spawnBurst(d.x, d.y, "#f97316", 12);
             if (d.hp <= 0) {
               score += 150;
+              shakeTime = 0.18;
+              floatingTexts.push({ x: d.x, y: d.y - 26, text: "+150 KO", color: "#34d399", life: 0.9 });
               spawnBurst(d.x, d.y, "#fbbf24", 22);
               drones.splice(i, 1);
               updateHud();
@@ -445,6 +456,14 @@
       pt.y += pt.vy * dt;
       pt.life -= dt;
       if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // Floating damage numbers
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 38 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
     if (remaining === 0) {
@@ -599,6 +618,11 @@
 
   function draw() {
     ctx.clearRect(0, 0, ARENA_W, ARENA_H);
+    ctx.save();
+    if (shakeTime > 0) {
+      const mag = shakeTime * 22;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
     drawArenaFloor();
     drawArenaBoundaries();
 
@@ -801,6 +825,18 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // Floating damage text feedback
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, ft.life * 1.6));
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   function drawPlayer() {
