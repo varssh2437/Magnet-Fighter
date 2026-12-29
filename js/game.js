@@ -51,6 +51,7 @@
       radius: 18,
       angle: 0,
       pole: data.playerSpawn.pole,
+      pulling: false,
       hp: 100
     };
     cores = data.cores.map((c) => ({ ...c, radius: 13, collected: false }));
@@ -203,6 +204,10 @@
       player.angle = Math.atan2(player.vy, player.vx);
     }
 
+    // Magnetic pull mechanic (hold Space)
+    const PULL_RADIUS = 250;
+    player.pulling = keys.has("Space");
+
     // Cores
     let remaining = 0;
     for (const c of cores) {
@@ -212,8 +217,12 @@
       const dy = player.y - c.y;
       const dist = Math.hypot(dx, dy);
 
-      // Gentle magnetic pull if opposite pole
-      if (c.pole * player.pole === -1 && dist < 170 && dist > 1) {
+      // Active pull when holding Space, or gentle passive pull for opposite pole
+      if (player.pulling && dist < PULL_RADIUS && dist > 1) {
+        const pull = 360 * dt;
+        c.x += (dx / dist) * pull;
+        c.y += (dy / dist) * pull;
+      } else if (c.pole * player.pole === -1 && dist < 170 && dist > 1) {
         const pull = 160 * dt;
         c.x += (dx / dist) * pull;
         c.y += (dy / dist) * pull;
@@ -230,10 +239,16 @@
 
     // Drones
     for (const d of drones) {
-      applyMagneticForce(d, player, 18000, dt);
       const dx = player.x - d.x;
       const dy = player.y - d.y;
       const dist = Math.hypot(dx, dy) || 1;
+      if (player.pulling && dist < PULL_RADIUS) {
+        const pullForce = 520 * (1 - dist / (PULL_RADIUS * 1.15));
+        d.vx += (dx / dist) * pullForce * dt;
+        d.vy += (dy / dist) * pullForce * dt;
+      } else {
+        applyMagneticForce(d, player, 18000, dt);
+      }
       d.vx += (dx / dist) * d.speed * dt;
       d.vy += (dy / dist) * d.speed * dt;
       d.vx *= Math.pow(0.25, dt);
@@ -423,13 +438,45 @@
     if (!player) return;
 
     // Field ring around player
+    const fieldRadius = player.pulling ? 250 : 120;
     ctx.beginPath();
-    ctx.arc(player.x, player.y, 120, 0, Math.PI * 2);
-    ctx.strokeStyle = player.pole === 1 ? "rgba(56, 189, 248, 0.14)" : "rgba(251, 113, 133, 0.14)";
-    ctx.lineWidth = 2;
+    ctx.arc(player.x, player.y, fieldRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = player.pulling
+      ? (player.pole === 1 ? "rgba(56, 189, 248, 0.45)" : "rgba(251, 113, 133, 0.45)")
+      : (player.pole === 1 ? "rgba(56, 189, 248, 0.14)" : "rgba(251, 113, 133, 0.14)");
+    ctx.lineWidth = player.pulling ? 2.5 : 2;
     ctx.setLineDash([8, 8]);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Active magnetic pull tether beams
+    if (player.pulling) {
+      const emitX = player.x + Math.cos(player.angle) * 24;
+      const emitY = player.y + Math.sin(player.angle) * 24;
+      const beamColor = player.pole === 1 ? "rgba(56, 189, 248, 0.6)" : "rgba(251, 113, 133, 0.6)";
+      ctx.save();
+      ctx.strokeStyle = beamColor;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      for (const c of cores) {
+        if (c.collected) continue;
+        if (Math.hypot(player.x - c.x, player.y - c.y) < 250) {
+          ctx.beginPath();
+          ctx.moveTo(emitX, emitY);
+          ctx.lineTo(c.x, c.y);
+          ctx.stroke();
+        }
+      }
+      for (const d of drones) {
+        if (Math.hypot(player.x - d.x, player.y - d.y) < 250) {
+          ctx.beginPath();
+          ctx.moveTo(emitX, emitY);
+          ctx.lineTo(d.x, d.y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
 
     // Pillars
     for (const p of pillars) {
@@ -587,7 +634,6 @@
       e.preventDefault();
     }
     keys.add(e.code);
-    if (e.code === "Space" && !e.repeat) flipPolarity();
     if (e.code === "KeyR" && state === "playing") {
       loadLevel(levelIndex);
     }
