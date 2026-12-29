@@ -27,6 +27,7 @@
   };
 
   const keys = new Set();
+  const pointer = { x: ARENA_W / 2, y: ARENA_H / 2, active: false };
   let state = "title"; // title | playing | levelComplete | gameover | victory
   let levelIndex = 0;
   let score = 0;
@@ -48,6 +49,7 @@
       vx: 0,
       vy: 0,
       radius: 18,
+      angle: 0,
       pole: data.playerSpawn.pole,
       hp: 100
     };
@@ -187,6 +189,13 @@
     player.y += player.vy * dt;
     clampToArena(player);
     resolvePillarCollision(player);
+
+    // Character facing direction (mouse aim takes priority, else movement vector)
+    if (pointer.active) {
+      player.angle = Math.atan2(pointer.y - player.y, pointer.x - player.x);
+    } else if (Math.hypot(player.vx, player.vy) > 12) {
+      player.angle = Math.atan2(player.vy, player.vx);
+    }
 
     // Cores
     let remaining = 0;
@@ -459,19 +468,8 @@
       ctx.restore();
     }
 
-    // Player
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-    ctx.fillStyle = POLE_COLOR[player.pole];
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = hitCooldown > 0 ? "#fbbf24" : "#f8fafc";
-    ctx.stroke();
-    ctx.fillStyle = "#060a12";
-    ctx.font = "bold 14px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(player.pole === 1 ? "N" : "S", player.x, player.y);
+    // Player futuristic fighter sprite with magnetic attack device
+    drawPlayer();
 
     // Particles
     for (const pt of particles) {
@@ -482,6 +480,90 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  function drawPlayer() {
+    const poleColor = POLE_COLOR[player.pole];
+    const speed = Math.hypot(player.vx, player.vy);
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // Soft ground hover shadow
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 18, 8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.fill();
+
+    // Rotate sprite to face character direction
+    ctx.rotate(player.angle);
+
+    // Rear thruster flame when moving
+    if (speed > 20) {
+      const flicker = 6 + Math.min(speed / 28, 12) + Math.random() * 4;
+      ctx.beginPath();
+      ctx.moveTo(-16, -6);
+      ctx.lineTo(-16 - flicker, 0);
+      ctx.lineTo(-16, 6);
+      ctx.closePath();
+      ctx.fillStyle = player.pole === 1 ? "rgba(56, 189, 248, 0.85)" : "rgba(251, 113, 133, 0.85)";
+      ctx.fill();
+    }
+
+    // Dual-prong magnetic attack device mounted forward
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(10, -10, 18, 5);
+    ctx.strokeRect(10, -10, 18, 5);
+    ctx.fillRect(10, 5, 18, 5);
+    ctx.strokeRect(10, 5, 18, 5);
+
+    // Magnetic emitter core & tip arc
+    ctx.beginPath();
+    ctx.arc(24, 0, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = poleColor;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(27, 0, 9, -Math.PI * 0.38, Math.PI * 0.38);
+    ctx.strokeStyle = poleColor;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Armored shoulder pauldrons
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = hitCooldown > 0 ? "#fbbf24" : poleColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-13, -17, 20, 10, 4);
+    ctx.roundRect(-13, 7, 20, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Main fighter chassis
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius - 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#0f172a";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = hitCooldown > 0 ? "#fbbf24" : "#f8fafc";
+    ctx.stroke();
+
+    // Forward visor helmet
+    ctx.beginPath();
+    ctx.arc(5, 0, 7, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.fillStyle = poleColor;
+    ctx.fill();
+
+    // Polarity core indicator on dorsal plate
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(player.pole === 1 ? "N" : "S", -5, 0);
+
+    ctx.restore();
   }
 
   function loop(timestamp) {
@@ -507,6 +589,13 @@
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
+  });
+
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * ARENA_W;
+    pointer.y = ((e.clientY - rect.top) / rect.height) * ARENA_H;
+    pointer.active = true;
   });
 
   canvas.addEventListener("mousedown", () => {
